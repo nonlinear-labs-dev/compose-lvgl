@@ -158,7 +158,8 @@ namespace Compose
           {
             Any,
             Horizontal,
-            Vertical
+            Vertical,
+            LongPressOnly
           } it;
 
           static constexpr StartAxis ANY()
@@ -174,6 +175,11 @@ namespace Compose
           static constexpr StartAxis VERTICAL()
           {
             return { Vertical };
+          }
+
+          static constexpr StartAxis LONG_PRESS_ONLY()
+          {
+            return { LongPressOnly };
           }
         };
 
@@ -290,6 +296,7 @@ namespace Compose
 #define DRAG_DROP(type) it.dragDrop(type) << [=](Compose::DragDrop::DragDropForContent * it)
 #define DRAG_DROP_VERTICAL(type) it.dragDrop(type, Compose::DragDrop::DragDropForContent::Source::StartAxis::VERTICAL()) << [=](Compose::DragDrop::DragDropForContent * it)
 #define DRAG_DROP_HORIZONTAL(type) it.dragDrop(type, Compose::DragDrop::DragDropForContent::Source::StartAxis::HORIZONTAL()) << [=](Compose::DragDrop::DragDropForContent * it)
+#define DRAG_DROP_AFTER_LONG_PRESS(type) it.dragDrop(type, Compose::DragDrop::DragDropForContent::Source::StartAxis::LONG_PRESS_ONLY()) << [=](Compose::DragDrop::DragDropForContent * it)
 #define DRAG_SOURCE() (*it->source) << [=]
 #define DROP_TARGET (*it->target) << [=]
 #define DRAG_OVER it->dragOver << [=]

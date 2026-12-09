@@ -10,6 +10,7 @@ namespace
   constexpr auto c_type = "preset";
   constexpr auto c_key = "DragDropSource_preset";
   constexpr auto c_payloadKey = "uuid";
+  constexpr auto c_longerThanLongPressMS = 1000;
 
   using SourceData = Compose::DragDrop::DragDropForContent::Source::Data;
 
@@ -17,6 +18,19 @@ namespace
   {
     widget.dragDrop(c_type) << [payload](Compose::DragDrop::DragDropForContent *it)
     { (*it->source) << [payload] { return nlohmann::json { { c_payloadKey, payload } }; }; };
+  }
+
+  void bindLongPressDragSource(Compose::Widget &widget)
+  {
+    widget.dragDrop(c_type, Compose::DragDrop::DragDropForContent::Source::StartAxis::LONG_PRESS_ONLY())
+        << [](Compose::DragDrop::DragDropForContent *it)
+    { (*it->source) << [] { return nlohmann::json { { c_payloadKey, "dragged" } }; }; };
+  }
+
+  void holdLongerThanLongPress(TestFinger &finger, const lv_point_t point)
+  {
+    lv_tick_inc(c_longerThanLongPressMS);
+    finger.moveTo(point);
   }
 
   std::string draggedPayloadOf(const Compose::Widget &widget)
@@ -153,4 +167,37 @@ TEST_CASE_METHOD(Compose::Test::LVGLFixture, "Releasing a drag source that was n
   finger.release();
 
   CHECK(clicks == 1);
+}
+
+TEST_CASE_METHOD(Compose::Test::LVGLFixture, "A long press only source does not drag before the long press", "[DragDrop]")
+{
+  lv_screen_load(m_root);
+
+  Compose::Widget source(placeAt(m_root, { .x1 = 0, .y1 = 420, .x2 = 199, .y2 = 469 }));
+  bindLongPressDragSource(source);
+  lv_obj_update_layout(m_root);
+
+  TestFinger finger;
+  finger.pressAt({ .x = 100, .y = 445 });
+  finger.moveTo({ .x = 100, .y = 300 });
+
+  CHECK_FALSE(Compose::DragDropContext::get().isDragging());
+  finger.release();
+}
+
+TEST_CASE_METHOD(Compose::Test::LVGLFixture, "A long press only source drags after the long press", "[DragDrop]")
+{
+  lv_screen_load(m_root);
+
+  Compose::Widget source(placeAt(m_root, { .x1 = 0, .y1 = 420, .x2 = 199, .y2 = 469 }));
+  bindLongPressDragSource(source);
+  lv_obj_update_layout(m_root);
+
+  TestFinger finger;
+  finger.pressAt({ .x = 100, .y = 445 });
+  holdLongerThanLongPress(finger, { .x = 100, .y = 445 });
+  finger.moveTo({ .x = 100, .y = 300 });
+
+  CHECK(Compose::DragDropContext::get().isDragging());
+  finger.release();
 }
