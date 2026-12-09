@@ -102,6 +102,10 @@ namespace Compose
       {
         isMatching = absY > absX;
       }
+      else if(axis == DragDrop::DragDropForContent::Source::StartAxis::LongPressOnly)
+      {
+        isMatching = false;
+      }
       return isMatching;
     }
 
