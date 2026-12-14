@@ -128,3 +128,38 @@ TEST_CASE_METHOD(LVGLFixture, "A shrinking list keeps its scroll position while 
 
   lv_obj_delete(list);
 }
+
+TEST_CASE_METHOD(LVGLFixture, "A shrinking list leaves a target alone that was scrolled out of view", "[List]")
+{
+  Reactive::Var<int> listHeight { 10 * c_itemHeight };
+  Compose::Widget root(m_root);
+  buildListScrolledTo(root, &listHeight);
+  auto *list = lv_obj_get_child(m_root, 0);
+  lv_obj_update_layout(m_root);
+  lv_obj_scroll_to_y(list, 10 * c_itemHeight, LV_ANIM_OFF);
+
+  listHeight = 7 * c_itemHeight;
+  lv_obj_update_layout(m_root);
+
+  CHECK(lv_obj_get_scroll_top(list) == 10 * c_itemHeight);
+
+  lv_obj_delete(list);
+}
+
+TEST_CASE_METHOD(LVGLFixture, "A shrinking list reveals a target that was scrolled back into view", "[List]")
+{
+  Reactive::Var<int> listHeight { 10 * c_itemHeight };
+  Compose::Widget root(m_root);
+  buildListScrolledTo(root, &listHeight);
+  auto *list = lv_obj_get_child(m_root, 0);
+  lv_obj_update_layout(m_root);
+  lv_obj_scroll_to_y(list, 10 * c_itemHeight, LV_ANIM_OFF);
+  lv_obj_scroll_to_y(list, 0, LV_ANIM_OFF);
+
+  listHeight = 7 * c_itemHeight;
+  lv_obj_update_layout(m_root);
+
+  CHECK(lv_obj_get_scroll_top(list) == static_cast<int>(c_scrollTarget + 1 - 7) * c_itemHeight);
+
+  lv_obj_delete(list);
+}

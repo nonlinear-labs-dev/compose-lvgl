@@ -264,54 +264,77 @@ namespace Compose
 
   template <typename TId> void BasicList<TId>::onListChanged(lv_event_t *e)
   {
-    static_cast<State *>(lv_event_get_user_data(e))->bruteForceUpdate();
+    auto *state = static_cast<State *>(lv_event_get_user_data(e));
+    state->bruteForceUpdate();
+    state->rememberScrollTargetVisibility();
   }
 
   template <typename TId> void BasicList<TId>::onListResized(lv_event_t *e)
   {
     auto *state = static_cast<State *>(lv_event_get_user_data(e));
     state->bruteForceUpdate();
-    state->revealScrollTarget();
+    if(state->scrollTargetVisible)
+      state->revealScrollTarget();
   }
 
   template <typename TId> void BasicList<TId>::State::setModel(ListModel<TId> m)
   {
     model = std::move(m);
     bruteForceUpdate();
+    rememberScrollTargetVisibility();
   }
 
   template <typename TId> void BasicList<TId>::State::scrollTo(const TId &id)
   {
     scrollTarget = id;
     revealScrollTarget();
+    rememberScrollTargetVisibility();
   }
 
-  template <typename TId> void BasicList<TId>::State::revealScrollTarget()
+  template <typename TId> void BasicList<TId>::State::rememberScrollTargetVisibility()
+  {
+    const auto row = scrollTargetSpan();
+    const auto viewport = viewportSpan();
+    scrollTargetVisible = row.has_value() && row->end > viewport.start && row->start < viewport.end;
+  }
+
+  template <typename TId> auto BasicList<TId>::State::scrollTargetSpan() -> std::optional<Span>
   {
     if(const auto modelIndex = scrollTarget.has_value() ? model.indexOf(*scrollTarget) : std::nullopt)
     {
       const auto stride = this->pane.ensureState().visibleItems.getItemExtend();
-      const auto viewportExtent = axis == Axis::Horizontal ? lv_obj_get_content_width(handle) : lv_obj_get_content_height(handle);
+      const auto start = static_cast<int32_t>(*modelIndex) * stride;
+      return Span { .start = start, .end = start + stride };
+    }
+    return std::nullopt;
+  }
 
-      const auto rowStart = static_cast<int32_t>(*modelIndex) * stride;
-      const auto rowEnd = rowStart + stride;
+  template <typename TId> auto BasicList<TId>::State::viewportSpan() const -> Span
+  {
+    const auto start = axis == Axis::Horizontal ? lv_obj_get_scroll_left(handle) : lv_obj_get_scroll_top(handle);
+    const auto extent = axis == Axis::Horizontal ? lv_obj_get_content_width(handle) : lv_obj_get_content_height(handle);
+    return { .start = start, .end = start + extent };
+  }
 
-      auto vpStart = axis == Axis::Horizontal ? lv_obj_get_scroll_left(handle) : lv_obj_get_scroll_top(handle);
-      auto vpEnd = vpStart + viewportExtent;
+  template <typename TId> void BasicList<TId>::State::revealScrollTarget()
+  {
+    if(const auto row = scrollTargetSpan())
+    {
+      const auto viewport = viewportSpan();
 
-      if(rowStart < vpStart)
+      if(row->start < viewport.start)
       {
         if(axis == Axis::Horizontal)
-          lv_obj_scroll_to_x(handle, rowStart, LV_ANIM_OFF);
+          lv_obj_scroll_to_x(handle, row->start, LV_ANIM_OFF);
         else
-          lv_obj_scroll_to_y(handle, rowStart, LV_ANIM_OFF);
+          lv_obj_scroll_to_y(handle, row->start, LV_ANIM_OFF);
       }
-      else if(rowEnd > vpEnd)
+      else if(row->end > viewport.end)
       {
         if(axis == Axis::Horizontal)
-          lv_obj_scroll_by(handle, vpEnd - rowEnd, 0, LV_ANIM_OFF);
+          lv_obj_scroll_by(handle, viewport.end - row->end, 0, LV_ANIM_OFF);
         else
-          lv_obj_scroll_by(handle, 0, vpEnd - rowEnd, LV_ANIM_OFF);
+          lv_obj_scroll_by(handle, 0, viewport.end - row->end, LV_ANIM_OFF);
       }
     }
   }

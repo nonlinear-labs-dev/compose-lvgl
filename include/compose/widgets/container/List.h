@@ -234,11 +234,21 @@ namespace Compose
       BasicItemBuilder<TId> itemBuilder;
       EmptyListPlaceholderBuilder emptyListPlaceholderBuilder;
 
+      struct Span
+      {
+        int32_t start;
+        int32_t end;
+      };
+
       std::optional<TId> scrollTarget;
+      bool scrollTargetVisible = false;
 
       void setModel(ListModel<TId> m);
       void scrollTo(const TId &id);
       void revealScrollTarget();
+      void rememberScrollTargetVisibility();
+      std::optional<Span> scrollTargetSpan();
+      Span viewportSpan() const;
 
       void setItemBuilder(auto &&cb)
       {
