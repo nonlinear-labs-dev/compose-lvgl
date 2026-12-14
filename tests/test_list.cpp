@@ -109,6 +109,8 @@ TEST_CASE_METHOD(LVGLFixture, "A shrinking list scrolls its target back into vie
   lv_obj_update_layout(m_root);
 
   CHECK(lv_obj_get_scroll_top(list) == static_cast<int>(c_scrollTarget + 1 - 7) * c_itemHeight);
+
+  lv_obj_delete(list);
 }
 
 TEST_CASE_METHOD(LVGLFixture, "A shrinking list keeps its scroll position while the target stays visible", "[List]")
@@ -123,4 +125,6 @@ TEST_CASE_METHOD(LVGLFixture, "A shrinking list keeps its scroll position while 
   lv_obj_update_layout(m_root);
 
   CHECK(lv_obj_get_scroll_top(list) == 0);
+
+  lv_obj_delete(list);
 }
