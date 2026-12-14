@@ -152,34 +152,34 @@ namespace Compose
       {
         using Getter = std::function<std::optional<nlohmann::json>()>;
 
-        struct StartAxis
+        struct StartingCondition
         {
-          enum Direction
+          enum Condition
           {
-            Any,
-            Horizontal,
-            Vertical,
-            LongPressOnly
+            AnyMove,
+            HorizontalMove,
+            VerticalMove,
+            LongPress
           } it;
 
-          static constexpr StartAxis ANY()
+          static constexpr StartingCondition ANY_MOVE()
           {
-            return { Any };
+            return { AnyMove };
           }
 
-          static constexpr StartAxis HORIZONTAL()
+          static constexpr StartingCondition HORIZONTAL_MOVE()
           {
-            return { Horizontal };
+            return { HorizontalMove };
           }
 
-          static constexpr StartAxis VERTICAL()
+          static constexpr StartingCondition VERTICAL_MOVE()
           {
-            return { Vertical };
+            return { VerticalMove };
           }
 
-          static constexpr StartAxis LONG_PRESS_ONLY()
+          static constexpr StartingCondition LONG_PRESS()
           {
-            return { LongPressOnly };
+            return { LongPress };
           }
         };
 
@@ -194,14 +194,14 @@ namespace Compose
             BlockDrag
           };
 
-          Data(lv_obj_t *handle, std::string type, const Getter &getter, const DragDropContext::DragWidgetBuilder &dragWidgetBuilder, StartAxis::Direction startAxis);
+          Data(lv_obj_t *handle, std::string type, const Getter &getter, const DragDropContext::DragWidgetBuilder &dragWidgetBuilder, StartingCondition::Condition startingCondition);
           ~Data();
 
           lv_obj_t *m_handle;
           std::string m_type;
           Getter m_getter;
           DragDropContext::DragWidgetBuilder m_dragWidgetBuilder;
-          StartAxis::Direction m_startAxis = StartAxis::Any;
+          StartingCondition::Condition m_startingCondition = StartingCondition::AnyMove;
           StartDecision m_startDecision = StartDecision::Undecided;
           lv_indev_t *m_draggingIndev = nullptr;
           std::optional<lv_point_t> m_startPos;
@@ -215,11 +215,11 @@ namespace Compose
           lv_event_dsc_t *m_indevResetHandler = nullptr;
         };
 
-        void setModifier(StartAxis axis);
+        void setModifier(StartingCondition condition);
         void operator<<(const Getter &cb) const;
 
         DragDropForContent *self;
-        StartAxis::Direction m_startAxis = StartAxis::Any;
+        StartingCondition::Condition m_startingCondition = StartingCondition::AnyMove;
       };
 
       struct Target
@@ -277,10 +277,10 @@ namespace Compose
 
       std::unique_ptr<Source> source;
       std::unique_ptr<Target> target;
-      Source::StartAxis m_startAxis = Source::StartAxis::ANY();
+      Source::StartingCondition m_startingCondition = Source::StartingCondition::ANY_MOVE();
     };
 
-    DragDropForContent &operator()(const std::string &type, DragDropForContent::Source::StartAxis startAxis = DragDropForContent::Source::StartAxis::ANY());
+    DragDropForContent &operator()(const std::string &type, DragDropForContent::Source::StartingCondition startingCondition = DragDropForContent::Source::StartingCondition::ANY_MOVE());
 
     using tContentMap = std::map<std::string, std::unique_ptr<DragDropForContent>>;
 
@@ -294,9 +294,9 @@ namespace Compose
 #define DRAG_UPDATE it->update << [=]
 #define DRAG_END() it->end << [=]
 #define DRAG_DROP(type) it.dragDrop(type) << [=](Compose::DragDrop::DragDropForContent * it)
-#define DRAG_DROP_VERTICAL(type) it.dragDrop(type, Compose::DragDrop::DragDropForContent::Source::StartAxis::VERTICAL()) << [=](Compose::DragDrop::DragDropForContent * it)
-#define DRAG_DROP_HORIZONTAL(type) it.dragDrop(type, Compose::DragDrop::DragDropForContent::Source::StartAxis::HORIZONTAL()) << [=](Compose::DragDrop::DragDropForContent * it)
-#define DRAG_DROP_AFTER_LONG_PRESS(type) it.dragDrop(type, Compose::DragDrop::DragDropForContent::Source::StartAxis::LONG_PRESS_ONLY()) << [=](Compose::DragDrop::DragDropForContent * it)
+#define DRAG_DROP_VERTICAL(type) it.dragDrop(type, Compose::DragDrop::DragDropForContent::Source::StartingCondition::VERTICAL_MOVE()) << [=](Compose::DragDrop::DragDropForContent * it)
+#define DRAG_DROP_HORIZONTAL(type) it.dragDrop(type, Compose::DragDrop::DragDropForContent::Source::StartingCondition::HORIZONTAL_MOVE()) << [=](Compose::DragDrop::DragDropForContent * it)
+#define DRAG_DROP_AFTER_LONG_PRESS(type) it.dragDrop(type, Compose::DragDrop::DragDropForContent::Source::StartingCondition::LONG_PRESS()) << [=](Compose::DragDrop::DragDropForContent * it)
 #define DRAG_SOURCE() (*it->source) << [=]
 #define DROP_TARGET (*it->target) << [=]
 #define DRAG_OVER it->dragOver << [=]

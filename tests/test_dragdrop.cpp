@@ -22,7 +22,7 @@ namespace
 
   void bindLongPressDragSource(Compose::Widget &widget)
   {
-    widget.dragDrop(c_type, Compose::DragDrop::DragDropForContent::Source::StartAxis::LONG_PRESS_ONLY())
+    widget.dragDrop(c_type, Compose::DragDrop::DragDropForContent::Source::StartingCondition::LONG_PRESS())
         << [](Compose::DragDrop::DragDropForContent *it)
     { (*it->source) << [] { return nlohmann::json { { c_payloadKey, "dragged" } }; }; };
   }
