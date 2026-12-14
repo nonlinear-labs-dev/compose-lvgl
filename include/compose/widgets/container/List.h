@@ -209,7 +209,7 @@ namespace Compose
 
       auto &state = ensureState();
       lv_obj_add_event_cb(getHandle(), onListChanged, LV_EVENT_SCROLL, &state);
-      lv_obj_add_event_cb(getHandle(), onListChanged, LV_EVENT_SIZE_CHANGED, &state);
+      lv_obj_add_event_cb(getHandle(), onListResized, LV_EVENT_SIZE_CHANGED, &state);
     }
 
     explicit BasicList(WidgetType *w)
@@ -234,8 +234,11 @@ namespace Compose
       BasicItemBuilder<TId> itemBuilder;
       EmptyListPlaceholderBuilder emptyListPlaceholderBuilder;
 
+      std::optional<TId> scrollTarget;
+
       void setModel(ListModel<TId> m);
       void scrollTo(const TId &id);
+      void revealScrollTarget();
 
       void setItemBuilder(auto &&cb)
       {
@@ -262,6 +265,7 @@ namespace Compose
     State &ensureState();
     bool shouldClearBeforeAutorunCompose() const override;
     static void onListChanged(lv_event_t *e);
+    static void onListResized(lv_event_t *e);
 
     struct PlaceHolder
     {

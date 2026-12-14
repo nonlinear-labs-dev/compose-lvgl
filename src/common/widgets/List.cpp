@@ -267,6 +267,13 @@ namespace Compose
     static_cast<State *>(lv_event_get_user_data(e))->bruteForceUpdate();
   }
 
+  template <typename TId> void BasicList<TId>::onListResized(lv_event_t *e)
+  {
+    auto *state = static_cast<State *>(lv_event_get_user_data(e));
+    state->bruteForceUpdate();
+    state->revealScrollTarget();
+  }
+
   template <typename TId> void BasicList<TId>::State::setModel(ListModel<TId> m)
   {
     model = std::move(m);
@@ -275,7 +282,13 @@ namespace Compose
 
   template <typename TId> void BasicList<TId>::State::scrollTo(const TId &id)
   {
-    if(auto modelIndex = model.indexOf(id))
+    scrollTarget = id;
+    revealScrollTarget();
+  }
+
+  template <typename TId> void BasicList<TId>::State::revealScrollTarget()
+  {
+    if(const auto modelIndex = scrollTarget.has_value() ? model.indexOf(*scrollTarget) : std::nullopt)
     {
       const auto stride = this->pane.ensureState().visibleItems.getItemExtend();
       const auto viewportExtent = axis == Axis::Horizontal ? lv_obj_get_content_width(handle) : lv_obj_get_content_height(handle);
