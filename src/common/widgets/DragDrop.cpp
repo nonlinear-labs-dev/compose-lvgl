@@ -89,20 +89,24 @@ namespace Compose
       drop->setter(drop->content);
     }
 
-    bool isDragStartAxisMatching(const DragDrop::DragDropForContent::Source::StartAxis::Direction axis, int xDiff, int yDiff)
+    bool isStartingConditionMet(const DragDrop::DragDropForContent::Source::StartingCondition::Condition condition, int xDiff, int yDiff)
     {
       const auto absX = std::abs(xDiff);
       const auto absY = std::abs(yDiff);
-      auto isMatching = true;
-      if(axis == DragDrop::DragDropForContent::Source::StartAxis::Horizontal)
+      auto isMet = true;
+      if(condition == DragDrop::DragDropForContent::Source::StartingCondition::HorizontalMove)
       {
-        isMatching = absX > absY;
+        isMet = absX > absY;
       }
-      else if(axis == DragDrop::DragDropForContent::Source::StartAxis::Vertical)
+      else if(condition == DragDrop::DragDropForContent::Source::StartingCondition::VerticalMove)
       {
-        isMatching = absY > absX;
+        isMet = absY > absX;
       }
-      return isMatching;
+      else if(condition == DragDrop::DragDropForContent::Source::StartingCondition::LongPress)
+      {
+        isMet = false;
+      }
+      return isMet;
     }
 
     void suppressScrollableAncestors(DragDrop::DragDropForContent::Source::Data *self)
@@ -142,12 +146,12 @@ namespace Compose
     using SourceData = DragDrop::DragDropForContent::Source::Data;
     using StartDecision = SourceData::StartDecision;
 
-    void decideStartAxis(SourceData *self, int xDiff, int yDiff)
+    void decideStart(SourceData *self, int xDiff, int yDiff)
     {
-      const auto matchesStartAxis = isDragStartAxisMatching(self->m_startAxis, xDiff, yDiff);
-      self->m_startDecision = matchesStartAxis ? StartDecision::AllowDrag : StartDecision::BlockDrag;
+      const auto meetsStartingCondition = isStartingConditionMet(self->m_startingCondition, xDiff, yDiff);
+      self->m_startDecision = meetsStartingCondition ? StartDecision::AllowDrag : StartDecision::BlockDrag;
 
-      if(self->m_startDecision == StartDecision::AllowDrag && self->m_startAxis != DragDrop::DragDropForContent::Source::StartAxis::Any)
+      if(self->m_startDecision == StartDecision::AllowDrag && self->m_startingCondition != DragDrop::DragDropForContent::Source::StartingCondition::AnyMove)
         suppressScrollableAncestors(self);
     }
 
@@ -164,7 +168,7 @@ namespace Compose
       const auto distance = std::sqrt(xDiff * xDiff + yDiff * yDiff);
 
       if(self->m_startDecision == StartDecision::Undecided && distance > c_dragAxisDecisionHysteresis)
-        decideStartAxis(self, xDiff, yDiff);
+        decideStart(self, xDiff, yDiff);
 
       if(self->m_startDecision == StartDecision::AllowDrag && distance > c_dragDetectionHysteresis)
         DragDropContext::get().setSource(self->m_handle, self->m_type, self->m_offset.x, self->m_offset.y, point.x, point.y, self->m_getter, self->m_dragWidgetBuilder);
@@ -618,12 +622,12 @@ namespace Compose
   }
 
   DragDrop::DragDropForContent::Source::Data::Data(lv_obj_t *handle, std::string type, const Getter &getter, const DragDropContext::DragWidgetBuilder &dragWidgetBuilder,
-                                                   StartAxis::Direction startAxis)
+                                                   StartingCondition::Condition startingCondition)
       : m_handle(handle)
       , m_type(std::move(type))
       , m_getter(getter)
       , m_dragWidgetBuilder(dragWidgetBuilder)
-      , m_startAxis(startAxis)
+      , m_startingCondition(startingCondition)
       , m_offset { 0, 0 }
   {
     m_pressHandler = lv_obj_add_event_cb(
@@ -721,15 +725,15 @@ namespace Compose
   {
   }
 
-  void DragDrop::DragDropForContent::Source::setModifier(StartAxis axis)
+  void DragDrop::DragDropForContent::Source::setModifier(StartingCondition condition)
   {
-    m_startAxis = axis.it;
+    m_startingCondition = condition.it;
 
     const auto key = sourceKeyForType(self->type);
     BaseWidget owner(self->ownerHandle);
     if(auto *source = owner.getData<Data>(key))
     {
-      source->m_startAxis = axis.it;
+      source->m_startingCondition = condition.it;
     }
   }
 
@@ -737,7 +741,7 @@ namespace Compose
   {
     const auto key = sourceKeyForType(self->type);
     BaseWidget owner(self->ownerHandle);
-    auto &data = owner.ensureDataForKeyExistsOwning<Data>(key, [this, cb] { return new Data(self->ownerHandle, self->type, cb, self->buildDragWidget.get(), m_startAxis); });
+    auto &data = owner.ensureDataForKeyExistsOwning<Data>(key, [this, cb] { return new Data(self->ownerHandle, self->type, cb, self->buildDragWidget.get(), m_startingCondition); });
     data.m_getter = cb;
     lv_obj_set_flag(self->ownerHandle, LV_OBJ_FLAG_CLICKABLE, true);
   }
@@ -826,7 +830,7 @@ namespace Compose
   {
     source = std::make_unique<Source>(this);
     target = std::make_unique<Target>(this);
-    source->setModifier(m_startAxis);
+    source->setModifier(m_startingCondition);
     cb(this);
   }
 
@@ -835,7 +839,7 @@ namespace Compose
   {
   }
 
-  DragDrop::DragDropForContent &DragDrop::operator()(const std::string &type, DragDropForContent::Source::StartAxis startAxis)
+  DragDrop::DragDropForContent &DragDrop::operator()(const std::string &type, DragDropForContent::Source::StartingCondition startingCondition)
   {
     if(!m_dragDropForContent->contains(type))
     {
@@ -843,10 +847,10 @@ namespace Compose
     }
 
     auto &entry = *m_dragDropForContent->at(type);
-    entry.m_startAxis = startAxis;
+    entry.m_startingCondition = startingCondition;
     if(entry.source)
     {
-      entry.source->setModifier(startAxis);
+      entry.source->setModifier(startingCondition);
     }
     return entry;
   }
