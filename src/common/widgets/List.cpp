@@ -264,43 +264,26 @@ namespace Compose
 
   template <typename TId> void BasicList<TId>::onListChanged(lv_event_t *e)
   {
-    auto *state = static_cast<State *>(lv_event_get_user_data(e));
-    state->bruteForceUpdate();
-    state->rememberScrollTargetVisibility();
+    static_cast<State *>(lv_event_get_user_data(e))->bruteForceUpdate();
   }
 
   template <typename TId> void BasicList<TId>::onListResized(lv_event_t *e)
   {
     auto *state = static_cast<State *>(lv_event_get_user_data(e));
     state->bruteForceUpdate();
-    if(state->scrollTargetVisible)
-      state->revealScrollTarget();
+    if(state->sizeChangedHandler)
+      state->sizeChangedHandler(ListResize<TId>(*state, *static_cast<const lv_area_t *>(lv_event_get_param(e))));
   }
 
   template <typename TId> void BasicList<TId>::State::setModel(ListModel<TId> m)
   {
     model = std::move(m);
     bruteForceUpdate();
-    rememberScrollTargetVisibility();
   }
 
-  template <typename TId> void BasicList<TId>::State::scrollTo(const TId &id)
+  template <typename TId> auto BasicList<TId>::State::rowSpan(const TId &id) -> std::optional<Span>
   {
-    scrollTarget = id;
-    revealScrollTarget();
-    rememberScrollTargetVisibility();
-  }
-
-  template <typename TId> void BasicList<TId>::State::rememberScrollTargetVisibility()
-  {
-    const auto row = scrollTargetSpan();
-    const auto viewport = viewportSpan();
-    scrollTargetVisible = row.has_value() && row->end > viewport.start && row->start < viewport.end;
-  }
-
-  template <typename TId> auto BasicList<TId>::State::scrollTargetSpan() -> std::optional<Span>
-  {
-    if(const auto modelIndex = scrollTarget.has_value() ? model.indexOf(*scrollTarget) : std::nullopt)
+    if(const auto modelIndex = model.indexOf(id))
     {
       const auto stride = this->pane.ensureState().visibleItems.getItemExtend();
       const auto start = static_cast<int32_t>(*modelIndex) * stride;
@@ -311,14 +294,37 @@ namespace Compose
 
   template <typename TId> auto BasicList<TId>::State::viewportSpan() const -> Span
   {
-    const auto start = axis == Axis::Horizontal ? lv_obj_get_scroll_left(handle) : lv_obj_get_scroll_top(handle);
-    const auto extent = axis == Axis::Horizontal ? lv_obj_get_content_width(handle) : lv_obj_get_content_height(handle);
-    return { .start = start, .end = start + extent };
+    return { .start = scrollOffset(), .end = scrollOffset() + contentExtent() };
   }
 
-  template <typename TId> void BasicList<TId>::State::revealScrollTarget()
+  template <typename TId> auto BasicList<TId>::State::previousViewportSpan(const lv_area_t &previousArea) const -> Span
   {
-    if(const auto row = scrollTargetSpan())
+    return { .start = scrollOffset(), .end = scrollOffset() + extentOf(previousArea) - frameExtent() };
+  }
+
+  template <typename TId> int32_t BasicList<TId>::State::scrollOffset() const
+  {
+    return axis == Axis::Horizontal ? lv_obj_get_scroll_left(handle) : lv_obj_get_scroll_top(handle);
+  }
+
+  template <typename TId> int32_t BasicList<TId>::State::contentExtent() const
+  {
+    return axis == Axis::Horizontal ? lv_obj_get_content_width(handle) : lv_obj_get_content_height(handle);
+  }
+
+  template <typename TId> int32_t BasicList<TId>::State::frameExtent() const
+  {
+    return (axis == Axis::Horizontal ? lv_obj_get_width(handle) : lv_obj_get_height(handle)) - contentExtent();
+  }
+
+  template <typename TId> int32_t BasicList<TId>::State::extentOf(const lv_area_t &area) const
+  {
+    return axis == Axis::Horizontal ? lv_area_get_width(&area) : lv_area_get_height(&area);
+  }
+
+  template <typename TId> void BasicList<TId>::State::scrollTo(const TId &id)
+  {
+    if(const auto row = rowSpan(id))
     {
       const auto viewport = viewportSpan();
 
@@ -354,10 +360,25 @@ namespace Compose
 
   template <typename TId> void BasicList<TId>::State::updatePane()
   {
-    if(axis == Axis::Horizontal)
-      pane.bruteForceUpdate(lv_obj_get_content_width(handle), lv_obj_get_scroll_left(handle), model, itemBuilder, emptyListPlaceholderBuilder);
-    else
-      pane.bruteForceUpdate(lv_obj_get_content_height(handle), lv_obj_get_scroll_top(handle), model, itemBuilder, emptyListPlaceholderBuilder);
+    pane.bruteForceUpdate(contentExtent(), scrollOffset(), model, itemBuilder, emptyListPlaceholderBuilder);
+  }
+
+  template <typename TId>
+  ListResize<TId>::ListResize(typename BasicList<TId>::State &list, const lv_area_t &previousArea)
+      : list(list)
+      , previousViewport(list.previousViewportSpan(previousArea))
+  {
+  }
+
+  template <typename TId> bool ListResize<TId>::wasVisible(const TId &id) const
+  {
+    const auto row = list.rowSpan(id);
+    return row.has_value() && row->overlaps(previousViewport);
+  }
+
+  template <typename TId> void ListResize<TId>::reveal(const TId &id) const
+  {
+    list.scrollTo(id);
   }
 
   template <typename TId> void BasicList<TId>::makeState(Axis axis)
@@ -380,4 +401,6 @@ namespace Compose
   template class BasicListPane<size_t>;
   template class BasicList<ItemId>;
   template class BasicList<size_t>;
+  template class ListResize<ItemId>;
+  template class ListResize<size_t>;
 }
