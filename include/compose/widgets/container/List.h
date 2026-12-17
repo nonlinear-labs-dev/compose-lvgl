@@ -195,6 +195,8 @@ namespace Compose
     State &ensureState();
   };
 
+  template <typename TId> class ListResize;
+
   template <typename TId> class BasicList : public Widget
   {
    public:
@@ -209,7 +211,7 @@ namespace Compose
 
       auto &state = ensureState();
       lv_obj_add_event_cb(getHandle(), onListChanged, LV_EVENT_SCROLL, &state);
-      lv_obj_add_event_cb(getHandle(), onListChanged, LV_EVENT_SIZE_CHANGED, &state);
+      lv_obj_add_event_cb(getHandle(), onListResized, LV_EVENT_SIZE_CHANGED, &state);
     }
 
     explicit BasicList(WidgetType *w)
@@ -234,8 +236,28 @@ namespace Compose
       BasicItemBuilder<TId> itemBuilder;
       EmptyListPlaceholderBuilder emptyListPlaceholderBuilder;
 
+      std::function<void(const ListResize<TId> &)> sizeChangedHandler;
+
+      struct Span
+      {
+        int32_t start;
+        int32_t end;
+
+        bool overlaps(const Span &other) const
+        {
+          return end > other.start && start < other.end;
+        }
+      };
+
       void setModel(ListModel<TId> m);
       void scrollTo(const TId &id);
+      std::optional<Span> rowSpan(const TId &id);
+      Span viewportSpan() const;
+      Span previousViewportSpan(const lv_area_t &previousArea) const;
+      int32_t scrollOffset() const;
+      int32_t contentExtent() const;
+      int32_t frameExtent() const;
+      int32_t extentOf(const lv_area_t &area) const;
 
       void setItemBuilder(auto &&cb)
       {
@@ -262,6 +284,7 @@ namespace Compose
     State &ensureState();
     bool shouldClearBeforeAutorunCompose() const override;
     static void onListChanged(lv_event_t *e);
+    static void onListResized(lv_event_t *e);
 
     struct PlaceHolder
     {
@@ -282,6 +305,31 @@ namespace Compose
         m_parent->doAutorun([h = m_parent->getHandle(), cb = std::move(cb)] { BasicList(h).ensureState().scrollTo(cb()); });
       }
     } scrollTo { this };
+
+    struct SizeChanged
+    {
+      BasicList *m_parent;
+
+      template <typename CB> void operator<<(CB &&cb) const
+      {
+        m_parent->ensureState().sizeChangedHandler = std::move(cb);
+      }
+    } sizeChanged { this };
+  };
+
+  template <typename TId> class ListResize
+  {
+   public:
+    using Span = typename BasicList<TId>::State::Span;
+
+    ListResize(typename BasicList<TId>::State &list, const lv_area_t &previousArea);
+
+    bool wasVisible(const TId &id) const;
+    void reveal(const TId &id) const;
+
+   private:
+    typename BasicList<TId>::State &list;
+    Span previousViewport;
   };
 
   class ListById : public BasicList<ItemId>
@@ -346,4 +394,5 @@ namespace Compose
 #define LIST_ITEM_BY_INDEX it.itemByIndex << [=]
 
 #define LIST_SCROLL_TO() it.scrollTo << [=]()
+#define ON_SIZE_CHANGED it.sizeChanged << [=]
 #define EMPTY_LIST_PLACEHOLDER() it.emptyListPlaceholder << [=](Compose::Widget & it)
