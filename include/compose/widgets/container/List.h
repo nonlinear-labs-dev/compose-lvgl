@@ -237,6 +237,7 @@ namespace Compose
       EmptyListPlaceholderBuilder emptyListPlaceholderBuilder;
 
       std::function<void(const ListResize<TId> &)> sizeChangedHandler;
+      std::function<TId()> scrollTarget;
 
       struct Span
       {
@@ -283,6 +284,7 @@ namespace Compose
     void makeState(Axis axis);
     State &ensureState();
     bool shouldClearBeforeAutorunCompose() const override;
+    void finishAutorunCompose() const override;
     static void onListChanged(lv_event_t *e);
     static void onListResized(lv_event_t *e);
 
@@ -302,7 +304,7 @@ namespace Compose
 
       template <typename CB> void operator<<(CB &&cb) const
       {
-        m_parent->doAutorun([h = m_parent->getHandle(), cb = std::move(cb)] { BasicList(h).ensureState().scrollTo(cb()); });
+        m_parent->ensureState().scrollTarget = std::move(cb);
       }
     } scrollTo { this };
 

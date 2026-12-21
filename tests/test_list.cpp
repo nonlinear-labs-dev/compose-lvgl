@@ -188,3 +188,46 @@ TEST_CASE_METHOD(LVGLFixture, "A shrinking list without size changed handler kee
 
   lv_obj_delete(list);
 }
+
+namespace
+{
+  constexpr size_t c_lastItem = c_itemCount - 1;
+  constexpr int c_visibleItems = 7;
+
+  void buildListScrollingBeforeItsItems(Compose::Widget &it)
+  {
+    using namespace Compose;
+
+    LIST_BY_INDEX(Axis::Vertical, Width::FULL())
+    {
+      HEIGHT(c_visibleItems * c_itemHeight);
+
+      LIST_SCROLL_TO()
+      {
+        return c_lastItem;
+      };
+
+      LIST_ITEM_BY_INDEX(Widget & it, size_t)
+      {
+        FIXED_SIZE({ 100, c_itemHeight });
+      };
+
+      LIST_SIZE()
+      {
+        return c_itemCount;
+      };
+    };
+  }
+}
+
+TEST_CASE_METHOD(LVGLFixture, "A list scrolls to its target whatever the order of its declarations", "[List]")
+{
+  Compose::Widget root(m_root);
+  buildListScrollingBeforeItsItems(root);
+  auto *list = lv_obj_get_child(m_root, 0);
+  lv_obj_update_layout(m_root);
+
+  CHECK(lv_obj_get_scroll_top(list) == static_cast<int>(c_lastItem + 1 - c_visibleItems) * c_itemHeight);
+
+  lv_obj_delete(list);
+}
