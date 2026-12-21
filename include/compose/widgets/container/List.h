@@ -238,6 +238,7 @@ namespace Compose
 
       std::function<void(const ListResize<TId> &)> sizeChangedHandler;
       std::function<TId()> scrollTarget;
+      std::optional<TId> pendingScrollTarget;
 
       struct Span
       {
@@ -251,7 +252,9 @@ namespace Compose
       };
 
       void setModel(ListModel<TId> m);
+      void retryPendingScrollTarget();
       void scrollTo(const TId &id);
+      void scrollIntoView(const Span &row);
       std::optional<Span> rowSpan(const TId &id);
       Span viewportSpan() const;
       Span previousViewportSpan(const lv_area_t &previousArea) const;

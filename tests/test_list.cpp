@@ -231,3 +231,112 @@ TEST_CASE_METHOD(LVGLFixture, "A list scrolls to its target whatever the order o
 
   lv_obj_delete(list);
 }
+
+namespace
+{
+  struct GrowingList
+  {
+    Reactive::Var<size_t> size { 9 };
+    Reactive::Var<size_t> target { 0 };
+  };
+
+  void buildGrowingList(Compose::Widget &it, GrowingList *growing)
+  {
+    using namespace Compose;
+
+    LIST_BY_INDEX(Axis::Vertical, Width::FULL())
+    {
+      HEIGHT(c_visibleItems * c_itemHeight);
+
+      LIST_SIZE()
+      {
+        return growing->size.get();
+      };
+
+      LIST_ITEM_BY_INDEX(Widget & it, size_t)
+      {
+        FIXED_SIZE({ 100, c_itemHeight });
+      };
+
+      LIST_SCROLL_TO()
+      {
+        return growing->target.get();
+      };
+    };
+  }
+
+  constexpr size_t c_targetBeyondFirstModel = 18;
+  constexpr int c_scrollTopShowingTarget = static_cast<int>(c_targetBeyondFirstModel + 1 - c_visibleItems) * c_itemHeight;
+}
+
+TEST_CASE_METHOD(LVGLFixture, "A list scrolls to a target that arrives before the rows that contain it", "[List]")
+{
+  GrowingList growing;
+  Compose::Widget root(m_root);
+  buildGrowingList(root, &growing);
+  auto *list = lv_obj_get_child(m_root, 0);
+  lv_obj_update_layout(m_root);
+
+  growing.target = c_targetBeyondFirstModel;
+  growing.size = c_itemCount;
+  lv_obj_update_layout(m_root);
+
+  CHECK(lv_obj_get_scroll_top(list) == c_scrollTopShowingTarget);
+
+  lv_obj_delete(list);
+}
+
+TEST_CASE_METHOD(LVGLFixture, "A list scrolls to a target that arrives after the rows that contain it", "[List]")
+{
+  GrowingList growing;
+  Compose::Widget root(m_root);
+  buildGrowingList(root, &growing);
+  auto *list = lv_obj_get_child(m_root, 0);
+  lv_obj_update_layout(m_root);
+
+  growing.size = c_itemCount;
+  growing.target = c_targetBeyondFirstModel;
+  lv_obj_update_layout(m_root);
+
+  CHECK(lv_obj_get_scroll_top(list) == c_scrollTopShowingTarget);
+
+  lv_obj_delete(list);
+}
+
+TEST_CASE_METHOD(LVGLFixture, "A reached target does not pull the list back when its rows change later", "[List]")
+{
+  GrowingList growing;
+  growing.size = c_itemCount;
+  Compose::Widget root(m_root);
+  buildGrowingList(root, &growing);
+  auto *list = lv_obj_get_child(m_root, 0);
+  lv_obj_update_layout(m_root);
+  growing.target = c_targetBeyondFirstModel;
+  lv_obj_update_layout(m_root);
+
+  lv_obj_scroll_to_y(list, 0, LV_ANIM_OFF);
+  growing.size = c_itemCount + 1;
+  lv_obj_update_layout(m_root);
+
+  CHECK(lv_obj_get_scroll_top(list) == 0);
+
+  lv_obj_delete(list);
+}
+
+TEST_CASE_METHOD(LVGLFixture, "A target that its next rows do not contain is dropped", "[List]")
+{
+  GrowingList growing;
+  Compose::Widget root(m_root);
+  buildGrowingList(root, &growing);
+  auto *list = lv_obj_get_child(m_root, 0);
+  lv_obj_update_layout(m_root);
+
+  growing.target = c_targetBeyondFirstModel;
+  growing.size = c_visibleItems + 1;
+  growing.size = c_itemCount;
+  lv_obj_update_layout(m_root);
+
+  CHECK(lv_obj_get_scroll_top(list) == 0);
+
+  lv_obj_delete(list);
+}
