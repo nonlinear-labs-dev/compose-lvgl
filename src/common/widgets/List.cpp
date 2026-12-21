@@ -262,6 +262,17 @@ namespace Compose
     return false;
   }
 
+  template <typename TId> void BasicList<TId>::finishAutorunCompose() const
+  {
+    if(BasicList(this->getHandle()).ensureState().scrollTarget)
+      this->doAutorun(
+          [h = this->getHandle()]
+          {
+            auto &state = BasicList(h).ensureState();
+            state.scrollTo(state.scrollTarget());
+          });
+  }
+
   template <typename TId> void BasicList<TId>::onListChanged(lv_event_t *e)
   {
     static_cast<State *>(lv_event_get_user_data(e))->bruteForceUpdate();

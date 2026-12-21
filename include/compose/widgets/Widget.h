@@ -218,6 +218,10 @@ namespace Compose
       return true;
     }
 
+    virtual void finishAutorunCompose() const
+    {
+    }
+
     void setModifier(StyleClass c) const
     {
       applyStyle(getStyle().add(c.name));
@@ -640,6 +644,7 @@ namespace Compose
       if(wrapper.shouldClearBeforeAutorunCompose())
         wrapper.clear();
       cb(tComposeWidgetDecayed(w));
+      wrapper.finishAutorunCompose();
     });
   }
 }
