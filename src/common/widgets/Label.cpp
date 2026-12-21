@@ -21,12 +21,23 @@ namespace Compose
       }
 
       ctx.drawText(cd.text, cd.font, { 0, 0, w, h }, cd.primaryColor, cd.align, cd.verticalAlign);
+
+      if(const auto characterIndex = cd.cursor.get().characterIndex)
+      {
+        const auto &font = s_fontStorage->getFont(cd.font);
+        ctx.fillRect(cd.primaryColor, LabelShared::cursorRect(font, cd.text.get().text, *characterIndex, { w, h }, cd.align, cd.verticalAlign));
+      }
     });
   }
 
   void Label::setModifier(Text t) const
   {
     LabelShared::setText(*this, t);
+  }
+
+  void Label::setModifier(Cursor c) const
+  {
+    LabelShared::setCursor(*this, c);
   }
 
   void Label::setModifier(PrimaryColor c) const

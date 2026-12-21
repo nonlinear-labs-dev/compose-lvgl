@@ -3,6 +3,7 @@
 #include "DrawContext.h"
 
 #include <compose/state/LabelData.h>
+#include "LabelShared.h"
 #include "compose/FreeTypeFont.h"
 #include <functional>
 #include <string>
@@ -54,7 +55,7 @@ namespace Compose
 
             if(width == LV_SIZE_CONTENT)
             {
-              const auto textWidth = font.getStringWidth(text.text);
+              const auto textWidth = font.getStringWidth(text.text) + LabelShared::cursorSpace(labelData.cursor.get());
               lv_obj_set_width(handle, textWidth);
             }
 
@@ -78,6 +79,7 @@ namespace Compose
     void operator<<(AutorunStringCB &&cb) const;
 
     void setModifier(Text s) const;
+    void setModifier(Cursor c) const;
     void setModifier(TextAlign a) const override;
     void setModifier(VerticalAlign v) const override;
 

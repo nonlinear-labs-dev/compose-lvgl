@@ -12,6 +12,11 @@ namespace Compose::LabelShared
     self.template getDataForKey<LabelData>(BaseWidget::c_labelData).text = t;
   }
 
+  template <typename T> void setCursor(const T& self, Cursor c)
+  {
+    self.template getDataForKey<LabelData>(BaseWidget::c_labelData).cursor = c;
+  }
+
   template <typename T> void setPrimaryColor(const T& self, PrimaryColor c)
   {
     self.template getDataForKey<LabelData>(BaseWidget::c_labelData).primaryColor = c;
@@ -102,6 +107,24 @@ namespace Compose::LabelShared
       case VerticalAlign::Center:
         return availableHeight / 2 - font.getFontSize() + font.getCapHeightPx() / 2;
     }
+  }
+
+  constexpr int c_cursorWidth = 2;
+
+  inline int cursorSpace(const Cursor& c)
+  {
+    return c.characterIndex ? c_cursorWidth : 0;
+  }
+
+  inline Rect cursorRect(const FreeTypeFont& font, const Glib::ustring& text, size_t characterIndex, Size available, TextAlign a,
+                         VerticalAlign v)
+  {
+    const auto gap = computeStartX(available.w, font.getStringWidth(text), a) + font.getStringWidth(text.substr(0, characterIndex));
+    const auto x = std::max(0, gap - c_cursorWidth / 2);
+    const auto baseline = computeStartYSingle(available.h, font, text, v) + font.getFontSize();
+    const auto capHeight = font.getCapHeightPx();
+    const auto overshoot = capHeight / 4;
+    return { { x, baseline - capHeight - overshoot }, { c_cursorWidth, capHeight + 2 * overshoot } };
   }
 
   inline int computeStartYBlock(int availableHeight, int totalTextHeight, int lineHeight, const FreeTypeFont& font, const VerticalAlign& a)
