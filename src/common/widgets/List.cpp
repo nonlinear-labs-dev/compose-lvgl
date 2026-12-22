@@ -290,6 +290,14 @@ namespace Compose
   {
     model = std::move(m);
     bruteForceUpdate();
+    retryPendingScrollTarget();
+  }
+
+  template <typename TId> void BasicList<TId>::State::retryPendingScrollTarget()
+  {
+    if(const auto target = std::exchange(pendingScrollTarget, std::nullopt))
+      if(const auto row = rowSpan(*target))
+        scrollIntoView(*row);
   }
 
   template <typename TId> auto BasicList<TId>::State::rowSpan(const TId &id) -> std::optional<Span>
@@ -337,22 +345,30 @@ namespace Compose
   {
     if(const auto row = rowSpan(id))
     {
-      const auto viewport = viewportSpan();
+      pendingScrollTarget.reset();
+      scrollIntoView(*row);
+    }
+    else
+      pendingScrollTarget = id;
+  }
 
-      if(row->start < viewport.start)
-      {
-        if(axis == Axis::Horizontal)
-          lv_obj_scroll_to_x(handle, row->start, LV_ANIM_OFF);
-        else
-          lv_obj_scroll_to_y(handle, row->start, LV_ANIM_OFF);
-      }
-      else if(row->end > viewport.end)
-      {
-        if(axis == Axis::Horizontal)
-          lv_obj_scroll_by(handle, viewport.end - row->end, 0, LV_ANIM_OFF);
-        else
-          lv_obj_scroll_by(handle, 0, viewport.end - row->end, LV_ANIM_OFF);
-      }
+  template <typename TId> void BasicList<TId>::State::scrollIntoView(const Span &row)
+  {
+    const auto viewport = viewportSpan();
+
+    if(row.start < viewport.start)
+    {
+      if(axis == Axis::Horizontal)
+        lv_obj_scroll_to_x(handle, row.start, LV_ANIM_OFF);
+      else
+        lv_obj_scroll_to_y(handle, row.start, LV_ANIM_OFF);
+    }
+    else if(row.end > viewport.end)
+    {
+      if(axis == Axis::Horizontal)
+        lv_obj_scroll_by(handle, viewport.end - row.end, 0, LV_ANIM_OFF);
+      else
+        lv_obj_scroll_by(handle, 0, viewport.end - row.end, LV_ANIM_OFF);
     }
   }
 
